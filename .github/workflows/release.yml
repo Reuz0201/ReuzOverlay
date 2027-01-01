@@ -10,7 +10,16 @@ jobs:
   release:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Download exact SHA-256 source archive
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$env:GITHUB_REPOSITORY/zipball/$env:GITHUB_SHA" > source.zip
+          if ($LASTEXITCODE) { exit 1 }
+          Expand-Archive source.zip source
+          $root = (Get-ChildItem source -Directory | Select-Object -First 1).FullName
+          Copy-Item "$root/*" -Destination . -Recurse -Force
       - run: cargo test --release --locked
       - run: cargo build --release --locked
       - name: Publish new version

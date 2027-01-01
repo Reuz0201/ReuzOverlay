@@ -1,0 +1,12 @@
+/target/
+*.exe
+*.dll
+*.log
+*.old
+*.download
+*.WebView2/
+overlay.json
+Clips/
+buffer-*/
+export-*/
+graphify-out/

@@ -1,0 +1,65 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline';style-src 'unsafe-inline'">
+<style>
+*{box-sizing:border-box}body{--g:#a1e639;--dim:#b1b2b4;margin:0;background:#111213;color:#f6f7f7;font:14px "Segoe UI",sans-serif;user-select:none;scrollbar-width:thin;color-scheme:dark;animation:open .18s ease-out}
+@keyframes open{from{transform:translateX(-22px);opacity:.2}}
+header,footer,.row,button,.flex{display:flex;align-items:center;gap:12px}
+header{padding:18px 22px;background:#18191a;border-bottom:1px solid #323334;position:sticky;top:0;z-index:2}
+strong{font-size:21px;letter-spacing:-.7px}b{color:var(--g)}main{padding:0 20px 20px}
+h3{margin:22px 0 11px;font-size:12px;letter-spacing:1.55px;color:var(--dim);font-weight:600}
+button,input,select{font:inherit;color:inherit;border:0;background:#242527;border-radius:7px;min-width:0}button,select,input[type=range]{cursor:pointer}
+button{padding:11px 14px;text-align:left;font-weight:600}button:hover,select:hover{background:#36383b}button:active{transform:scale(.99)}button:focus-visible,select:focus,input:focus{outline:1px solid var(--g)}
+svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+header svg{color:var(--g);width:29px;height:29px}small,kbd{font:12px "Segoe UI";color:var(--dim)}kbd{margin-left:auto;white-space:nowrap}small{display:block;margin-top:3px}
+.card{background:#1e1f21;border-radius:10px;margin-bottom:8px;overflow:hidden}
+.row{width:100%;padding:15px;background:transparent;font-size:16px}
+i{border-radius:20px;background:#55585a;padding:3px;width:39px;margin-left:auto;flex:none}
+i:before{display:block;content:"";background:white;border-radius:50%;width:15px;height:15px;transition:.15s}
+.on i{background:var(--g)}.on i:before{transform:translateX(18px);background:#121313}.on svg{color:var(--g)}
+#rec.on svg{color:#ff6969;fill:#ff6969}
+.slider{padding:13px 16px 16px;border-top:1px solid #303133}
+input[type=range]{width:100%;margin:12px 0 5px;accent-color:var(--g)}
+.end{margin-left:auto}.primary{justify-content:center;background:var(--g);color:#142009;width:100%;margin-top:11px}.primary:hover{background:#b4fa50}.primary:disabled{background:#313335;color:#97999b;cursor:default}
+select,input[type=text]{padding:12px;flex:1;width:100%}.icon{padding:10px;font-size:18px;justify-content:center;min-width:40px}
+footer{padding:15px 20px;border-top:1px solid #333}#status{color:var(--g);overflow-wrap:anywhere}#keys{color:#ffca76}#keys:empty{display:none}#keys,#status{margin-top:11px}#device{overflow-wrap:anywhere}#quit{font-size:13px}
+</style>
+<header><svg viewBox="0 0 24 24"><path stroke-width="3" d="M4 20V4h10a5 5 0 0 1 0 10H9l10 6"/></svg><strong>Reuz Overlay</strong><kbd>Alt + Z</kbd><button class="icon" onclick="send('close')" title="Закрыть">×</button></header>
+<main><div id="keys"></div><div id="status"></div>
+<h3>ЗАХВАТ ЭКРАНА</h3>
+<div class="card"><button class="row" id="rep" onclick="send('replay')"><svg viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8M12 7v5l3 2"/></svg><span>Мгновенный повтор<small id="buffer">Выкл. · Alt + F8</small></span><i></i></button>
+<div class="slider"><div class="flex">Длительность<b class="end" id="duration">0:30</b></div>
+<input aria-label="Секунды повтора" type="range" min="5" max="300" value="30" id="length" oninput="$('duration').textContent=time(this.value)" onchange="send('len:'+this.value)">
+<div class="flex"><small>5 сек.</small><small class="end">5 мин.</small></div>
+<button class="primary" id="save" disabled onclick="send('save')">Сохранить повтор　 Alt + F10</button></div></div>
+<div class="card"><button class="row" id="rec" onclick="send('record')"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4" fill="currentColor"/></svg><span><span id="action">Начать запись</span><small id="timer">До остановки</small></span><kbd>Alt + F9</kbd></button></div>
+<h3>МИКРОФОН</h3><div class="flex"><select id="mic" aria-label="Вход" onchange="send('mic:'+this.value)"><option>По умолчанию в Windows</option></select><button class="icon" title="Обновить устройства" onclick="send('refresh')">↻</button></div><small id="device"></small>
+<h3>ПАПКА СОХРАНЕНИЯ</h3><div class="flex"><input type="text" id="path" aria-label="Полный путь" onchange="send('path:'+this.value)" onkeydown="if(event.key==='Enter')this.blur()"><button onclick="send('folder')">Открыть</button></div>
+<h3>МОНИТОРИНГ</h3><div class="card"><button id="hud" class="row" onclick="send('hud')"><svg viewBox="0 0 24 24"><path d="M2 12h5l4-9 4 18 3-9h4"/></svg><span>Статистика<small id="fps"></small></span><i></i></button></div>
+<small>Alt + R · Показать или скрыть статистику</small></main>
+<footer><span id="version"></span><button class="end" id="quit" onclick="send('quit')">Выйти</button></footer>
+<script>
+const $=id=>document.getElementById(id),send=s=>window.ipc.postMessage(s),time=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0')
+let inputs=''
+function render(s){
+ for(let [id,on] of [['rep',s.replay],['rec',s.elapsed!==null],['hud',s.hud]])$(id).classList.toggle('on',on)
+ $('keys').textContent=s.keys.length?'Занято: '+s.keys.join(', ')+(s.keys.includes('Alt+Z')&&!s.keys.includes('Alt+F6')?' · Меню Alt+F6':''):''
+ $('status').textContent=s.status
+ $('buffer').textContent=(s.replay?'Вкл. · '+time(s.secs):'Выкл.')+' · Alt + F8'
+ $('action').textContent=s.elapsed===null?'Начать запись':'Остановить запись'
+ $('timer').textContent=s.elapsed===null?'До остановки':time(s.elapsed)
+ $('save').disabled=!s.replay||!s.secs
+ if(!$('length').matches(':active,:focus')){$('length').value=s.len;$('duration').textContent=time(s.len)}
+ if(document.activeElement!==$('path'))$('path').value=s.folder
+ const list=JSON.stringify([s.inputs,s.mic])
+ if(inputs!==list){
+ inputs=list
+ $('mic').replaceChildren(new Option('По умолчанию в Windows','@default'),new Option('Выключен',''),...s.inputs.map(x=>new Option(x,x)))
+ $('mic').value=s.mic
+ }
+ $('device').textContent=s.mic==='@default'?(s.defaultName||'Системный вход не найден'):s.mic&&!s.inputs.includes(s.mic)?'Выбранное устройство недоступно':''
+ $('fps').textContent=s.fps
+ $('version').textContent='v'+s.version
+ $('version').append(Object.assign(document.createElement('small'),{textContent:s.update}))
+}
+document.onkeydown=e=>{if(e.key==='Escape')send('close')}
+send('ready')
+</script></html>
